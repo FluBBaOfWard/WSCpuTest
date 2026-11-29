@@ -1,4 +1,4 @@
-# WonderSwan CPU Test V0.7.5 (20261007)
+# WonderSwan CPU Test V0.7.6 (20261129)
 
 This is a CPU Test program for Bandai WonderSwan (Color/Crystal) & Benesse PocketChallenge V2.
 
@@ -175,8 +175,8 @@ If division exception:
     Carry & Overflow are from the last multiplication.
     Zero is complicated:
         If divisor is 0, ZF is set if dividend & 0x3FC0 == 0.
-        If divisor is !0, ZF is set if (dividend + ((0x100-d)<<6)) & 0xFFC0 == 0,
-         or (dividend + (((0x100-d)*3)<<6)) & 0xFFC0 == 0.
+        If divisor is !0, ZF is set if (dividend + ((0x100-divisor)<<6)) & 0xFFC0 == 0,
+         or (dividend + (((0x100-divisor)*3)<<6)) & 0xFFC0 == 0.
     AX/AW is not modified.
 ```
 
@@ -190,8 +190,8 @@ If division exception:
     AuxCarry, Carry, Overflow, Parity, & Sign are always cleared.
     Zero is complicated:
         If divisor is 0, ZF is set if dividend & 0x3FFFC000 == 0.
-        If divisor is !0, ZF is set if (dividend + ((0x10000-d)<<14)) & 0xFFFFC000 == 0,
-         or (dividend + (((0x10000-d)*3)<<14)) & 0xFFFFC000 == 0.
+        If divisor is !0, ZF is set if (dividend + ((0x10000-divisor)<<14)) & 0xFFFFC000 == 0,
+         or (dividend + (((0x10000-divisor)*3)<<14)) & 0xFFFFC000 == 0.
     AX/AW & DX/DW is not modified.
 ```
 
@@ -205,7 +205,17 @@ Normaly:
 If division exception:
     AuxCarry, Parity & Sign are always cleared.
     Carry & Overflow are from the last multiplication.
-    Zero is set in some weird way (not tested).
+    Zero is complicated, divisor & dividend are the absolute values here.
+        If divisor is 0, ZF is set if dividend & 0x0FF0 == 0.
+        If divisor is !0, ZF is set if
+         dividend - ((0x9*divisor)<<4) & 0xFFF0 == 0,
+         or (dividend - ((0xB*divisor)<<4)) & 0xFFF0 == 0,
+         or (dividend - ((0xD*divisor)<<4)) & 0xFFF0 == 0,
+         or (dividend - ((0xF*divisor)<<4)) & 0xFFF0 == 0,
+         or (dividend - (-0xF000+(0xF*divisor)<<4)) & 0xFFF0 == 0,
+         or (dividend - (-0xD000+(0xD*divisor)<<4)) & 0xFFF0 == 0,
+         or (dividend - (-0xB000+(0xB*divisor)<<4)) & 0xFFF0 == 0,
+         or (dividend - (-0x9000+(0x9*divisor)<<4)) & 0xFFF0 == 0,
     AX/AW is not modified.
 ```
 
@@ -218,7 +228,17 @@ Normaly:
     Zero is set when remainder is zero and bit 0 of result is set.
 If division exception:
     AuxCarry, Carry, Overflow, Parity & Sign are all cleared.
-    Zero is set in some weird way (not tested).
+    Zero is complicated, divisor & dividend are the absolute values here.
+        If divisor is 0, ZF is set if dividend & 0x0FFFF000 == 0.
+        If divisor is !0, ZF is set if
+         dividend - ((0x9*divisor)<<12) & 0x0FFFF000 == 0,
+         or (dividend - ((0xB*divisor)<<12)) & 0x0FFFF000 == 0,
+         or (dividend - ((0xD*divisor)<<12)) & 0x0FFFF000 == 0,
+         or (dividend - ((0xF*divisor)<<12)) & 0x0FFFF000 == 0,
+         or (dividend - (-0xF0000000+(0xF*divisor)<<12)) & 0x0FFFF000 == 0,
+         or (dividend - (-0xD0000000+(0xD*divisor)<<12)) & 0x0FFFF000 == 0,
+         or (dividend - (-0xB0000000+(0xB*divisor)<<12)) & 0x0FFFF000 == 0,
+         or (dividend - (-0x90000000+(0x9*divisor)<<12)) & 0x0FFFF000 == 0,
     AX/AW & DX/DW is not modified.
 ```
 

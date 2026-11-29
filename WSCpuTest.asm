@@ -5342,11 +5342,6 @@ testDivs8Single:
 	mov al, [es:testedException]
 	mov bx, [es:expectedFlags]
 	xor cx, bx
-	cmp al, 0
-	jz divs8DoZTst
-	and cx, 0xFFBF				; Mask out Zero flag
-divs8DoZTst:
-	cmp cx, 0
 	jnz divs8Failed
 	mov bl, [es:expectedException]
 	xor al, bl
@@ -5374,11 +5369,6 @@ divs8DoZTst:
 	mov al, [es:testedException]
 	mov bx, [es:expectedFlags]
 	xor cx, bx
-	cmp al, 0
-	jz divs8DoZTst2
-	and cx, 0xFFBF				; Mask out Zero flag
-divs8DoZTst2:
-	cmp cx, 0
 	jnz divs8Failed
 	mov bl, [es:expectedException]
 	xor al, bl
@@ -5411,15 +5401,15 @@ calcDivs8Result:
 	mov dh, ah
 	xor dh, bh
 	cmp bx, 0
-	jz divs8Error
-	jns den8Pos
+	jz divs8Zero
+	jns .den8Pos
 	neg bx
-den8Pos:
+.den8Pos:
 	cmp ax, 0
 	jz divs8Done
-	jns enum8Pos
+	jns .enum8Pos
 	neg ax
-enum8Pos:
+.enum8Pos:
 	shl bx, 7
 	cmp ax, bx
 	jnc divs8ErrCnt
@@ -5455,21 +5445,71 @@ divs8End:
 	pop cx
 	pop bx
 	ret
-divs8Error:
+
+divs8Zero:
 	cmp ax, 0x8000
-	jnz divs8ErrCnt
+	jnz divs8ZeroCnt
 	mov ax, 0x0081
 	mov [es:expectedResult1], ax
 	jmp divs8Done
+divs8ZeroCnt:
+	cmp ax, 0
+	jns .enum8Pos
+	neg ax
+.enum8Pos:
+	test ax, 0x0FF0
+	jz divs8ErrZ
+	jmp divs8ErrNZ
 divs8ErrCnt:
-	mov byte [es:expectedException], 1
+	shr ax, 4
+	shr bx, 7
+	mov cx, ax
+
+	mov al, 0x9
+	mul bl
+	cmp ax, cx
+	jz divs8ErrZ
+	add ax, 0x0700
+	cmp ax, cx
+	jz divs8ErrZ
+
+	mov al, 0xB
+	mul bl
+	cmp ax, cx
+	jz divs8ErrZ
+	add ax, 0x0500
+	cmp ax, cx
+	jz divs8ErrZ
+
+	mov al, 0xD
+	mul bl
+	cmp ax, cx
+	jz divs8ErrZ
+	add ax, 0x0300
+	cmp ax, cx
+	jz divs8ErrZ
+
+	mov al, 0xF
+	mul bl
+	cmp ax, cx
+	jz divs8ErrZ
+	add ax, 0x0100
+	cmp ax, cx
+	jz divs8ErrZ
+
+	jmp divs8ErrNZ
+divs8ErrZ:
+	mov dx, 0xF242				; Expected flags
+	jmp divs8ErrCnt2
+divs8ErrNZ:
 	mov dx, 0xF202				; Expected flags
+divs8ErrCnt2:
+	mov byte [es:expectedException], 1
 	call getLFSR1Value
 	and al, 0x10
 	imul al						; Set magical C & V flags depending on al
-	jnc divs8NoCV
+	jnc divs8End
 	or dx, 0x0801				; Carry & Overflow
-divs8NoCV:
 	jmp divs8End
 
 ;-----------------------------------------------------------------------------
@@ -9684,7 +9724,7 @@ opFFE8Data:
 alphabet: db "ABCDEFGHIJKLMNOPQRSTUVWXYZ!", 10, 0
 alphabet2: db "abcdefghijklmnopqrstuvwxyz.,", 10, 0
 
-headLineStr: db "WonderSwan CPU Test 20261007",10 , 0
+headLineStr: db "WonderSwan CPU Test 20261129",10 , 0
 
 menuTestAllStr: db "  Test All.",10 , 0
 menuTestLogicStr: db "  Test Logic.",10 , 0
