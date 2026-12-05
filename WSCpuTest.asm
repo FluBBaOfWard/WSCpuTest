@@ -5465,44 +5465,33 @@ divs8ErrCnt:
 	shr bx, 7
 	mov cx, ax
 
-	mov al, 0x9
-	mul bl
-	cmp ax, cx
+	sub cx, bx
+	shl bx, 3
+	sub cx, bx
 	jz divs8ErrZ
-	add ax, 0x0700
-	cmp ax, cx
-	jz divs8ErrZ
-
-	mov al, 0xB
-	mul bl
-	cmp ax, cx
-	jz divs8ErrZ
-	add ax, 0x0500
-	cmp ax, cx
+	cmp cx, 0x0700
 	jz divs8ErrZ
 
-	mov al, 0xD
-	mul bl
-	cmp ax, cx
+	shr bx, 2
+	sub cx, bx
 	jz divs8ErrZ
-	add ax, 0x0300
-	cmp ax, cx
+	cmp cx, 0x0500
 	jz divs8ErrZ
 
-	mov al, 0xF
-	mul bl
-	cmp ax, cx
+	sub cx, bx
 	jz divs8ErrZ
-	add ax, 0x0100
-	cmp ax, cx
+	cmp cx, 0x0300
 	jz divs8ErrZ
 
-	jmp divs8ErrNZ
-divs8ErrZ:
-	mov dx, 0xF242				; Expected flags
-	jmp divs8ErrCnt2
+	sub cx, bx
+	jz divs8ErrZ
+	cmp cx, 0x0100
+	jz divs8ErrZ
 divs8ErrNZ:
 	mov dx, 0xF202				; Expected flags
+	jmp divs8ErrCnt2
+divs8ErrZ:
+	mov dx, 0xF242				; Expected flags
 divs8ErrCnt2:
 	mov byte [es:expectedException], 1
 	call getLFSR1Value
@@ -5516,7 +5505,7 @@ divs8ErrCnt2:
 ; Fetch values for all longword/word divisions.
 ;-----------------------------------------------------------------------------
 fetchDiv16Values:
-	test cx,0xFFFE
+	test cx,0xFFF0
 	jz useTableValues
 	call getLFSR1Value
 	mov [es:inputVal1], ax
@@ -5525,6 +5514,16 @@ fetchDiv16Values:
 	mov [es:inputVal3], dx
 	ret
 useTableValues:
+	mov bx, cx
+	add bx, bx
+	mov ax, [ds:div16Table0,bx]
+	mov [es:inputVal1], ax
+	mov ax, [ds:div16Table1,bx]
+	mov [es:inputVal2], ax
+	mov ax, [ds:div16Table2,bx]
+	mov [es:inputVal3], ax
+	ret
+
 	mov ax, 0
 	mov [es:inputVal1], ax
 	mov dx, 0x8000
@@ -5649,10 +5648,6 @@ calcDivu16Result:
 	push cx
 	push dx
 
-	call getLFSR2Value
-	and al, 0x10
-	imul al						; Set magical C & V flags depending on al
-
 	mov bx, [es:inputVal1]
 	mov ax, [es:inputVal2]
 	mov dx, [es:inputVal3]
@@ -5690,11 +5685,18 @@ divu16SetZ:
 divu16Done:
 	mov [es:expectedResult1], ax
 	mov [es:expectedResult2], dx
+	call getLFSR1Value
+	and ax, 0x1000
+	imul ax						; Set magical C & V flags depending on ax
+	jnc .divu16NoCV
+	or cx, 0x0801				; Carry & Overflow
+.divu16NoCV:
 	mov [es:expectedFlags], cx
 	pop dx
 	pop cx
 	pop bx
 	ret
+
 divu16Error:
 	mov cx, 0xF202				; Expected flags
 	mov byte [es:expectedException], 1
@@ -5797,11 +5799,6 @@ testDivs16Single:
 	mov al, [es:testedException]
 	mov bx, [es:expectedFlags]
 	xor cx, bx
-	cmp al, 0
-	jz divs16DoZTst
-	and cx, 0xFFBF				; Mask out Zero flag
-divs16DoZTst:
-	cmp cx, 0
 	jnz divs16Failed
 	mov bl, [es:expectedException]
 	xor al, bl
@@ -5834,11 +5831,6 @@ divs16DoZTst:
 	mov al, [es:testedException]
 	mov bx, [es:expectedFlags]
 	xor cx, bx
-	cmp al, 0
-	jz divs16DoZTst2
-	and cx, 0xFFBF				; Mask out Zero flag
-divs16DoZTst2:
-	cmp cx, 0
 	jnz divs16Failed
 	mov bl, [es:expectedException]
 	xor al, bl
@@ -5864,10 +5856,6 @@ calcDivs16Result:
 	push cx
 	push dx
 
-	call getLFSR2Value
-	and al, 0x10
-	imul al						; Set magical C & V flags depending on al
-
 	mov bx, [es:inputVal1]
 	mov ax, [es:inputVal2]
 	mov dx, [es:inputVal3]
@@ -5876,17 +5864,16 @@ calcDivs16Result:
 	xor ch, bh
 	mov di, cx
 	cmp bx, 0
-	jz divs16Error
-	jns den16Pos
+	jz divs16Zero
+	jns .den16Pos
 	neg bx
-den16Pos:
+.den16Pos:
 	cmp dx, 0
-	jns enum16Pos
-	not ax
-	not dx
-	add ax, 1
-	adc dx, 0
-enum16Pos:
+	jns .enum16Pos
+	neg dx
+	neg ax
+	sbb dx, 0
+.enum16Pos:
 	mov si, bx
 	shl si, 15
 	shr bx, 1
@@ -5894,7 +5881,7 @@ enum16Pos:
 	mov cx, dx
 	sub bp, si
 	sbb cx, bx
-	jnc divs16ErrCnt
+	jnc divs16Error
 	mov cx, 16
 divs16Loop:
 	sub ax, si
@@ -5924,35 +5911,123 @@ result16Pos:
 rest16Pos:
 	mov cx, 0xF202				; Expected flags
 	mov byte [es:expectedException], 0
-divs16SetZ:
 	cmp dx, 0
 	jnz divs16Done
 	test al, 1
 	jz divs16Done
+divs16SetZ:
 	or cl, 0x40
 divs16Done:
 	mov [es:expectedResult1], ax
 	mov [es:expectedResult2], dx
+divs16End:
+	call getLFSR2Value
+	and ax, 0x1000
+	imul ax						; Set magical C & V flags depending on ax
+	jnc .divs16NoCV
+	or cx, 0x0801				; Carry & Overflow
+.divs16NoCV:
+
 	mov [es:expectedFlags], cx
 	pop dx
 	pop cx
 	pop bx
 	ret
-divs16Error:
+
+divs16Zero:
 	cmp dx, 0x8000
-	jnz divs16ErrCnt
+	jnz .divs16ZeroCnt
 	cmp ax, 0x0000
-	jnz divs16ErrCnt
+	jnz .divs16ZeroCnt
 	mov ax, 0x8001
 	xor dx, dx
-	mov cx, 0xF202				; Expected flags
 	jmp rest16Pos
-divs16ErrCnt:
+.divs16ZeroCnt:
+	mov bx, dx
+	mov cx, ax
+	cmp dx, 0
+	jns .enum16Pos
+	neg bx
+	neg cx
+	sbb bx, 0
+.enum16Pos:
+	shl bx, 4
+	shr cx, 12
+	or bx, cx
 	mov cx, 0xF202				; Expected flags
-	mov byte [es:expectedException], 1
-	mov ax, [es:inputVal2]
-	mov dx, [es:inputVal3]
+	cmp bx, 0x0000
+	jz divs16SetZ
 	jmp divs16Done
+
+divs16Error:
+	mov byte [es:expectedException], 1
+	mov cx, [es:inputVal2]
+	mov [es:expectedResult1], cx
+	mov cx, [es:inputVal3]
+	mov [es:expectedResult2], cx
+	shr si, 15
+	shl bx, 1
+	or bx, si
+	and ax, 0xF000
+	mov si, ax
+	mov di, dx
+
+	mov ax, 0x9000
+	mul bx
+	cmp si, ax
+	jnz .div16Not9
+	cmp di, dx
+	jz .d16Zero
+	sub dx, 0x9000
+	cmp di, dx
+	jz .d16Zero
+.div16Not9:
+
+	mov ax, 0xB000
+	mul bx
+	cmp si, ax
+	jnz .div16NotB
+	cmp di, dx
+	jz .d16Zero
+	sub dx, 0xB000
+	cmp di, dx
+	jz .d16Zero
+.div16NotB:
+
+	mov ax, 0xD000
+	mul bx
+	cmp si, ax
+	jnz .div16NotD
+	cmp di, dx
+	jz .d16Zero
+	sub dx, 0xD000
+	cmp di, dx
+	jz .d16Zero
+.div16NotD:
+
+	mov ax, 0xF000
+	mul bx
+	cmp si, ax
+	jnz .div16NotF
+	cmp di, dx
+	jz .d16Zero
+	sub dx, 0xF000
+	cmp di, dx
+	jz .d16Zero
+.div16NotF:
+
+.d16NotZero:
+	mov cx, 0xF202				; Expected flags (Not Zero)
+	jmp divs16End
+.d16Zero:
+	mov cx, 0xF242				; Expected flags (Zero)
+	jmp divs16End
+.d16Done:
+	mov [es:expectedFlags], cx
+	pop dx
+	pop cx
+	pop bx
+	ret
 
 ;-----------------------------------------------------------------------------
 ; Test unsigned division of all byte/byte values.
@@ -9649,6 +9724,16 @@ IncTable:
 	db 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF0
 	db 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF, 0x00
 
+div16Table0:
+	dw 0x0000, 0x0000, 0x0001, 0x0001, 0x0004, 0xFFFC, 0x0006, 0x0071
+	dw 0x0100, 0x0100, 0x1514, 0x2345, 0x7001, 0x874D, 0x9799, 0xFFFF
+div16Table1:
+	dw 0x0000, 0x0123, 0xD6A2, 0xB3F9, 0x2C47, 0xC4FB, 0x6D35, 0xD67A
+	dw 0x308F, 0x09F3, 0x1D27, 0x7DEF, 0x9F2C, 0xCA49, 0x6E32, 0xEDCB
+div16Table2:
+	dw 0x8000, 0x8000, 0x4000, 0x5000, 0xC001, 0x1003, 0x7003, 0x305B
+	dw 0x40C0, 0x7090, 0x4FCF, 0x683F, 0x7900, 0xA579, 0xE5E6, 0xFFFF
+
 FontTilePalette:
 	dw 0xFFF, 0x000
 
@@ -9724,7 +9809,7 @@ opFFE8Data:
 alphabet: db "ABCDEFGHIJKLMNOPQRSTUVWXYZ!", 10, 0
 alphabet2: db "abcdefghijklmnopqrstuvwxyz.,", 10, 0
 
-headLineStr: db "WonderSwan CPU Test 20261129",10 , 0
+headLineStr: db "WonderSwan CPU Test 20261205",10 , 0
 
 menuTestAllStr: db "  Test All.",10 , 0
 menuTestLogicStr: db "  Test Logic.",10 , 0

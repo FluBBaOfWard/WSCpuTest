@@ -152,7 +152,7 @@ If the argument is & 0x1F = zero, ie. no shift is taking place:
 AuxCarry, Parity & Sign are always cleared.
 On Color/Crystal: Zero is always set.
 On Mono: Zero is always cleared.
-Carry & Overflow are set if the result doesn't fit in 8/16 bits for 8/16bit multiplies.
+Carry & Overflow are set if the result doesn't fit in 8/16 bits for 8x8/16x16bit multiplies.
 ```
 
 ### IMUL / MUL (signed multiplication, 8x8/16x16)
@@ -160,7 +160,7 @@ Carry & Overflow are set if the result doesn't fit in 8/16 bits for 8/16bit mult
 ```text
 AuxCarry, Parity & Sign are always cleared.
 Zero is always set.
-Carry & Overflow are set if the result doesn't fit in 8/16 bits for 8/16bit multiplies.
+Carry & Overflow are set if the result doesn't fit in 8/16 bits for 8x8/16x16bit multiplies.
 ```
 
 ### DIV / DIVU (unsigned division, 16/8)
@@ -168,14 +168,15 @@ Carry & Overflow are set if the result doesn't fit in 8/16 bits for 8/16bit mult
 ```text
 Normaly:
     AuxCarry, Parity & Sign are always cleared.
-    Carry & Overflow are from the last multiplication.
+    Carry & Overflow are from the last 8x8 multiplication.
     Zero is set when remainder is zero and bit 0 of result is set.
 If division exception:
     AuxCarry, Parity & Sign are always cleared.
-    Carry & Overflow are from the last multiplication.
+    Carry & Overflow are from the last 8x8 multiplication.
     Zero is complicated:
         If divisor is 0, ZF is set if dividend & 0x3FC0 == 0.
-        If divisor is !0, ZF is set if (dividend + ((0x100-divisor)<<6)) & 0xFFC0 == 0,
+        If divisor is !0, ZF is set if
+         (dividend + ((0x100-divisor)<<6)) & 0xFFC0 == 0,
          or (dividend + (((0x100-divisor)*3)<<6)) & 0xFFC0 == 0.
     AX/AW is not modified.
 ```
@@ -184,13 +185,16 @@ If division exception:
 
 ```text
 Normaly:
-    AuxCarry, Carry, Overflow, Parity, & Sign are always cleared.
+    AuxCarry, Parity, & Sign are always cleared.
+    Carry & Overflow are from the last 16x16 multiplication.
     Zero is set when remainder is zero and bit 0 of result is set.
 If division exception:
-    AuxCarry, Carry, Overflow, Parity, & Sign are always cleared.
+    AuxCarry, Parity, & Sign are always cleared.
+    Carry & Overflow are from the last 16x16 multiplication.
     Zero is complicated:
         If divisor is 0, ZF is set if dividend & 0x3FFFC000 == 0.
-        If divisor is !0, ZF is set if (dividend + ((0x10000-divisor)<<14)) & 0xFFFFC000 == 0,
+        If divisor is !0, ZF is set if
+         (dividend + ((0x10000-divisor)<<14)) & 0xFFFFC000 == 0,
          or (dividend + (((0x10000-divisor)*3)<<14)) & 0xFFFFC000 == 0.
     AX/AW & DX/DW is not modified.
 ```
@@ -204,7 +208,7 @@ Normaly:
     Parity, Sign & Zero are set according to result (AL).
 If division exception:
     AuxCarry, Parity & Sign are always cleared.
-    Carry & Overflow are from the last multiplication.
+    Carry & Overflow are from the last 8x8 multiplication.
     Zero is complicated, divisor & dividend are the absolute values here.
         If divisor is 0, ZF is set if dividend & 0x0FF0 == 0.
         If divisor is !0, ZF is set if
@@ -224,21 +228,23 @@ If division exception:
 ```text
 If dividing 0x80000000 by 0x0000 you will not get a division exception but a result of 0x00008001.
 Normaly:
-    AuxCarry, Carry, Overflow, Parity & Sign are all cleared.
+    AuxCarry, Parity & Sign are all cleared.
+    Carry & Overflow are from the last 16x16 multiplication.
     Zero is set when remainder is zero and bit 0 of result is set.
 If division exception:
-    AuxCarry, Carry, Overflow, Parity & Sign are all cleared.
+    AuxCarry, Parity & Sign are all cleared.
+    Carry & Overflow are from the last 16x16 multiplication.
     Zero is complicated, divisor & dividend are the absolute values here.
         If divisor is 0, ZF is set if dividend & 0x0FFFF000 == 0.
         If divisor is !0, ZF is set if
-         dividend - ((0x9*divisor)<<12) & 0x0FFFF000 == 0,
-         or (dividend - ((0xB*divisor)<<12)) & 0x0FFFF000 == 0,
-         or (dividend - ((0xD*divisor)<<12)) & 0x0FFFF000 == 0,
-         or (dividend - ((0xF*divisor)<<12)) & 0x0FFFF000 == 0,
-         or (dividend - (-0xF0000000+(0xF*divisor)<<12)) & 0x0FFFF000 == 0,
-         or (dividend - (-0xD0000000+(0xD*divisor)<<12)) & 0x0FFFF000 == 0,
-         or (dividend - (-0xB0000000+(0xB*divisor)<<12)) & 0x0FFFF000 == 0,
-         or (dividend - (-0x90000000+(0x9*divisor)<<12)) & 0x0FFFF000 == 0,
+         dividend - ((0x9*divisor)<<12) & 0xFFFFF000 == 0,
+         or (dividend - ((0xB*divisor)<<12)) & 0xFFFFF000 == 0,
+         or (dividend - ((0xD*divisor)<<12)) & 0xFFFFF000 == 0,
+         or (dividend - ((0xF*divisor)<<12)) & 0xFFFFF000 == 0,
+         or (dividend - (-0xF0000000+(0xF*divisor)<<12)) & 0xFFFFF000 == 0,
+         or (dividend - (-0xD0000000+(0xD*divisor)<<12)) & 0xFFFFF000 == 0,
+         or (dividend - (-0xB0000000+(0xB*divisor)<<12)) & 0xFFFFF000 == 0,
+         or (dividend - (-0x90000000+(0x9*divisor)<<12)) & 0xFFFFF000 == 0,
     AX/AW & DX/DW is not modified.
 ```
 
@@ -251,7 +257,7 @@ Normaly:
     Parity, Sign & Zero are set according to result (of AL, remainder).
 If division exception:
     AuxCarry, Parity & Sign are always cleared.
-    Carry & Overflow are from the last multiplication.
+    Carry & Overflow are from the last 8x8 multiplication.
     Zero is set if bit 6 or 7 of AL is set (AL > 0x3F).
     AL, AX/AW is not modified.
 ```
