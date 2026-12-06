@@ -5047,6 +5047,19 @@ stopAadTest:
 testAadSingle:
 	push bx
 	push cx
+	push dx
+
+	xor cx, cx
+	mov al, [es:inputVal2+1]
+	mov bl, [es:inputVal1]
+	mul bl
+	shr ax, 3
+	and ax, 0x1000
+	jz aadNoCV
+	or cx, 0x0801
+aadNoCV:
+	xor ax, 0x1000
+	mul ax						; Set magical C & V flags to inverse of result
 
 	pushf
 	pop ax
@@ -5060,13 +5073,20 @@ testAadSingle:
 	pushf
 
 	mov [es:testedResult1], ax
-	pop cx
-	mov [es:testedFlags], cx
+	pop dx
+	mov [es:testedFlags], dx
 	mov bx, [es:expectedResult1]
 	xor ax, bx
 	jnz aadFailed
 	mov bx, [es:expectedFlags]
-	xor cx, bx
+	xor dx, bx
+	jnz aadFailed
+
+	div bx
+	pushf
+	pop ax
+	and ax, 0x801
+	cmp ax, cx
 	jnz aadFailed
 
 	pushf
@@ -5081,16 +5101,17 @@ testAadSingle:
 	pushf
 
 	mov [es:testedResult1], ax
-	pop cx
-	mov [es:testedFlags], cx
+	pop dx
+	mov [es:testedFlags], dx
 	mov bx, [es:expectedResult1]
 	xor ax, bx
 	jnz aadFailed
 	mov bx, [es:expectedFlags]
-	xor cx, bx
+	xor dx, bx
 	jnz aadFailed
 
 	xor ax, ax
+	pop dx
 	pop cx
 	pop bx
 	ret
@@ -5098,6 +5119,7 @@ testAadSingle:
 aadFailed:
 	call printFailedResult
 	mov ax, 1
+	pop dx
 	pop cx
 	pop bx
 	ret
@@ -6022,12 +6044,6 @@ divs16Error:
 .d16Zero:
 	mov cx, 0xF242				; Expected flags (Zero)
 	jmp divs16End
-.d16Done:
-	mov [es:expectedFlags], cx
-	pop dx
-	pop cx
-	pop bx
-	ret
 
 ;-----------------------------------------------------------------------------
 ; Test unsigned division of all byte/byte values.
@@ -6150,12 +6166,12 @@ calcAamResult:
 	jz aamError
 	xor ah, ah
 aamLoop:
-	sub al, bl
-	jc aamSetRes
 	inc ah
-	jmp aamLoop
+	sub al, bl
+	jnc aamLoop
 
 aamSetRes:
+	dec ah
 	add al, bl
 	mov [es:expectedResult1], ax
 	mov dx, 0xF202				; Expected flags
@@ -6176,8 +6192,7 @@ aamError:
 aamErrNoZ:
 	call getLFSR1Value
 	and al, 0x10
-	mov bl, al
-	mul bl
+	mul al						; Set magical C & V flags depending on al
 	jnc aamNoCV
 	or dx, 0x0801				; Carry & Overflow
 aamNoCV:
@@ -9809,7 +9824,7 @@ opFFE8Data:
 alphabet: db "ABCDEFGHIJKLMNOPQRSTUVWXYZ!", 10, 0
 alphabet2: db "abcdefghijklmnopqrstuvwxyz.,", 10, 0
 
-headLineStr: db "WonderSwan CPU Test 20261205",10 , 0
+headLineStr: db "WonderSwan CPU Test 20261206",10 , 0
 
 menuTestAllStr: db "  Test All.",10 , 0
 menuTestLogicStr: db "  Test Logic.",10 , 0
