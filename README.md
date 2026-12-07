@@ -265,7 +265,7 @@ If division exception:
 
 ### AAD / CVTDB (8x8+8)
 
-The AAD opcode just as the AAM opcode is a 2 byte opcode, and the second byte can be any value not just 10. So this is a byte by byte multiplication plus byte addition. The answear is only in AL, AH is always zero. Flags are calculated only from the add after the multiplication (except the hidden 16x16 C+V flags, it's set like a signed 16x16 multiplication), the resulting flags are exactly like a normal add.
+The AAD opcode just as the AAM opcode is a 2 byte opcode, and the second byte can be any value not just 10. So this is a byte by byte multiplication plus byte addition. The answear is only in AL, AH is always zero. Flags are calculated only from the add after the multiplication (except the hidden 16x16 C+V flags, it's set if the 8x8 input result is >= 0x8000), the resulting flags are exactly like a normal add.
 
 ### DAA / ADJ4A
 
